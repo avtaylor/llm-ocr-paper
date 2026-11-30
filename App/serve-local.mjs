@@ -12,8 +12,8 @@ try {
   }
 } catch(error) { if(error.code !== 'ENOENT') throw error; }
 const {default:extract} = await import(pathToFileURL(path.join(root,'api/extract.js')).href);
-const publicFiles = new Set(['index.html','app.js','styles.css','pink-form-original.html','pink-form-dynamic.html','samples/SampleA1815.pdf','samples/SampleL16.pdf','samples/SampleM28.pdf']);
-const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.pdf':'application/pdf'};
+const publicFiles = new Set(['index.html','app.js','styles.css','v2.css','pink-form-original.html','pink-form-dynamic.html','samples/SampleL16.pdf','samples/SampleM28.pdf',...['L16','M28'].flatMap(s=>['json','csv'].map(ext=>`samples/Sample${s}.${ext}`))]);
+const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.pdf':'application/pdf','.json':'application/json','.csv':'text/csv'};
 http.createServer(async(req,res)=>{
   try {
     const pathname = new URL(req.url,'http://localhost').pathname;
@@ -30,4 +30,4 @@ http.createServer(async(req,res)=>{
     const data=await readFile(path.join(root,file));
     res.writeHead(200,{'Content-Type':types[path.extname(file)] || 'application/octet-stream','Cache-Control':'no-store'});res.end(data);
   } catch {res.writeHead(500);res.end('Local server error');}
-}).listen(3000,'127.0.0.1',()=>console.log('Pink Card running at http://127.0.0.1:3000'));
+}).listen(3012,'127.0.0.1',()=>console.log('Pink Card running at http://127.0.0.1:3012'));

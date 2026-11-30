@@ -1,7 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {createHash, timingSafeEqual} from 'node:crypto';
 const sampleFiles = new Map([
-  ['SampleA1815.pdf', new URL('../samples/SampleA1815.json', import.meta.url)],
   ['SampleL16.pdf', new URL('../samples/SampleL16.json', import.meta.url)],
   ['SampleM28.pdf', new URL('../samples/SampleM28.json', import.meta.url)],
 ]);
@@ -15,6 +14,7 @@ export default async function handler(req, res) {
     const hash = value => createHash('sha256').update(value).digest();
     const authorized = typeof expected === 'string' && expected.length > 0 && typeof accessCode === 'string' && timingSafeEqual(hash(accessCode), hash(expected));
     if (!authorized) {
+      if (accessCode) return res.status(403).json({error:'Live extraction access code is invalid or not configured. Select saved sample results explicitly to use the demo.'});
       if (!sampleFiles.has(sample)) return res.status(403).json({error:'A valid access code is required for uploaded PDFs. Choose a bundled sample to use saved results.'});
       try {
         const data = JSON.parse(await readFile(sampleFiles.get(sample), 'utf8'));

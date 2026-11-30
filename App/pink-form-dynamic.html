@@ -351,9 +351,17 @@
     }
 
   </style>
-</head>
+<style>
+/* Keep the original paper form geometry, including the HIV testing column.
+   Narrow viewports scroll horizontally rather than rearranging fields. */
+.page{width:1100px;max-width:none}
+.form-nav{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;background:#fff;padding:10px 0;z-index:5;border-bottom:1px solid #ddd}
+.form-nav a{color:#82304e;font-size:12px;text-decoration:none;padding:5px;background:#faf0f4;border-radius:5px}
+input:focus{outline:2px solid #a83f65}
+@media print{.form-nav{display:none}}
+</style></head>
 
-<body>
+<body><nav class="form-nav" aria-label="Form sections"><a href="#uniqueChildId">Record</a><a href="#childName">Child &amp; guardian</a><a href="#artRegNo">Enrolment</a><a href="#ht0_sd">HIV testing</a><a href="#birthDate">Birth &amp; visits</a></nav>
   <div class="page">
     <form id="pinkCardForm">
 
@@ -703,7 +711,13 @@
 
   function setGroupValue(groupEl, value){
     if(!groupEl) return;
-    const v = (value ?? "").toString().trim();
+    let v = (value ?? "").toString().trim();
+    if(typeof value === 'boolean') v = value ? '✓' : '';
+    if(groupEl.dataset.field?.startsWith('stopped_') && /^(1|true|yes|y)$/i.test(v)) v='✓';
+    if(groupEl.dataset.field?.startsWith('stopped_') && /^(0|false|no|n)$/i.test(v)) v='';
+    const compact = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const match = v ? [...groupEl.querySelectorAll("[data-value]")].find(b => compact(b.dataset.value) === compact(v)) : null;
+    if(match) v = match.dataset.value;
     if(!v){
       delete groupEl.dataset.value;
       refreshToggleUI(groupEl);
@@ -1005,8 +1019,8 @@ function collectHeaderData(){
           muac_cm: getInput("muac_cm"),
           wasting_malnutrition: getGroup("wasting_malnutrition"),
           breastfeeding: getGroup("breastfeeding"),
-          stopped_lt6m: getGroupValue(tr.querySelector('[data-field="stopped_lt6m"]')) ? "1" : "0",
-          stopped_ge6m: getGroupValue(tr.querySelector('[data-field="stopped_ge6m"]')) ? "1" : "0",
+          stopped_lt6m: getGroup("stopped_lt6m"),
+          stopped_ge6m: getGroup("stopped_ge6m"),
           mother_status: getGroup("mother_status"),
           abdominal_exam: getGroup("abdominal_exam"),
           hiv_testing: getGroup("hiv_testing"),
@@ -1242,7 +1256,11 @@ function collectHeaderData(){
 
   function setDate(id, value){
     const el = document.getElementById(id);
-    if(el) el.value = toISODate(value);
+    if(el){
+      const raw = String(value ?? "");
+      if(raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)){ el.type="text"; el.value=raw; el.title="Partial or nonstandard date: verify against source"; }
+      else { el.type="date"; el.value=raw; }
+    }
   }
   function setSelect(id, value){
     const el = document.getElementById(id);
@@ -1364,8 +1382,8 @@ function collectHeaderData(){
       setGroup("wasting_malnutrition", obj.wasting_malnutrition);
       setGroup("breastfeeding", obj.breastfeeding);
       // booleans
-      setGroupValue(tr.querySelector('[data-field="stopped_lt6m"]'), obj.stopped_lt6m === "1" || /^(true|yes|y|✓)$/i.test(obj.stopped_lt6m || ""));
-      setGroupValue(tr.querySelector('[data-field="stopped_ge6m"]'), obj.stopped_ge6m === "1" || /^(true|yes|y|✓)$/i.test(obj.stopped_ge6m || ""));
+      setGroupValue(tr.querySelector('[data-field="stopped_lt6m"]'), obj.stopped_lt6m ?? '');
+      setGroupValue(tr.querySelector('[data-field="stopped_ge6m"]'), obj.stopped_ge6m ?? '');
       setGroup("mother_status", obj.mother_status);
       setGroup("abdominal_exam", obj.abdominal_exam);
       setGroup("hiv_testing", obj.hiv_testing);

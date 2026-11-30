@@ -3,44 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pink Card HTML App</title>
+  <title>Pink Card · Version 2</title>
   <link rel="stylesheet" href="./styles.css" />
-</head>
+<link rel="stylesheet" href="./v2.css" /></head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div>
-        <h1>Pink Card Data Entry</h1>
-        <p class="subtitle">Data entry and automatic data extraction for PMTCT pink forms</p>
+        <h1>Pink Card <span class="version">VERSION 2</span></h1>
+        <div class="subtitle app-introduction">In Malawi, Prevention of Mother-to-Child Transmission (PMTCT) “pink cards” are used to monitor children aged 0-24 months born to HIV infected mothers. They constitute the main medical record and a key source of information for the identification, retention and treatment of HIV infections among infants and children. As these records remain largely in paper form, their analysis must capture and convert them into usable electronic data. The application is a proof-of-concept LLM-enable OCR to act as double data entry and verification mechanism for digitising pinkcards. A pink card has two pages with a well-structured format. The first page contains a top section with child and guardian details, maternal and child enrolment information, and HIV tests. The row with child identifiers and birth cohort information (month and year) is repeated on page two. A table with 24 visit rows captures 15 independent observations per visit, such as the month when the child attended the visit, visit date, height, weight, MUAC, breastfeeding status, ART status of the mother, child HIV test type and results, clinical monitoring, treatment, follow-up dates and outcome. The mother and guardian sections are not captured.</div>
+        <section class="app-citation" aria-labelledby="citationTitle">
+          <h2 id="citationTitle">Cite this</h2>
+          <p>Taylor, A., Vellemu, R., &amp; Todd, J. (2026). Design and feasibility evaluation of an LLM-enabled workflow for data capture from paper-based health records. Paper presented at the Clinical-MIRF Workshop, 35th ACM International Conference on Information and Knowledge Management (CIKM 2026), Rome, Italy, November 7–11. Proceedings forthcoming.</p>
+        </section>
       </div>
-      <div class="dir-box">
+      <details class="dir-box"><summary>Save location · optional</summary>
         <div class="label">Working directory</div>
         <div id="workingDirDisplay" class="path-display">Not selected</div>
-        <button id="selectFolderBtn" class="btn btn-secondary">Select Folder</button>
-      </div>
-    </header>
+        <button id="selectFolderBtn" class="btn btn-secondary">Select Folder</button><p class="small">Without a folder, exports download normally.</p>
+      </details>
+    </header><nav class="steps" aria-label="Workflow"><span data-step="1">1 · Choose data</span><span data-step="2">2 · Prepare pages</span><span data-step="3">3 · Extract data</span><span data-step="4">4 · Verify &amp; export</span></nav>
 
     <section id="homeSection" class="section active">
       <main class="home-grid">
         <section class="card feature-card review-feature-card">
-          <h2>Data Entry</h2>
-          <h3>PDF workflow</h3>
-          <p class="muted">Choose a 2-page scanned PDF, preview each page, rotate if needed, and save page images into the working directory.</p>
+          <div class="eyebrow">START HERE</div><h2>Choose your starting point</h2>
+          <h3>Try a sample</h3><p>Practise the complete workflow with a scanned card and saved extraction. No access code or live AI request is needed. Saved results are illustrative and need checking.</p><div id="sampleGallery" class="sample-gallery"></div>
+          <p class="muted">Each sample includes a two-page PDF, saved JSON transcription, and visits CSV. Start a guided demo below, or upload your own two-page PDF.</p>
 
-          <div class="field">
+          <div class="field" hidden>
             <label for="samplePdfSelect">Choose a sample PDF</label>
             <div class="inline-group">
               <select id="samplePdfSelect">
-                <option value="SampleA1815.pdf">Sample A1815</option>
                 <option value="SampleL16.pdf">Sample L16</option>
                 <option value="SampleM28.pdf">Sample M28</option>
               </select>
-              <button id="loadSampleBtn" type="button" class="btn btn-primary">Preview Sample</button>
+              <button id="loadSampleBtn" type="button" class="btn btn-primary">Start guided demo</button>
             </div>
           </div>
 
           <div class="field">
-            <label>PDF file</label>
+            <h3>Upload your own card</h3><p class="small">Choose a two-page PDF. Live extraction requires an access code; manual entry is always available.</p><label>PDF file</label>
             <div class="inline-group">
               <input id="pdfFileDisplay" type="text" readonly placeholder="No file selected" />
               <button id="selectPdfBtn" class="btn btn-primary">Select PDF</button>
@@ -49,17 +52,17 @@
 
 
           <div class="actions">
-            <button id="openPdfWorkspaceBtn" class="btn btn-primary" disabled>Open PDF Workspace</button>
+            <button id="openPdfWorkspaceBtn" class="btn btn-primary" disabled>Prepare pages →</button>
           </div>
           <hr />
           <h3>Manual Pink Card Entry</h3>
           <p>Use this to manually enter data from a pink card form</p>
           <div class="actions">
-            <button id="openFormBtn" class="btn btn-primary">Open Form</button>
+            <button id="openFormBtn" class="btn btn-primary">Enter manually</button>
           </div>
         </section>
 
-        <section class="card feature-card review-feature-card">
+<details class="analysis-area"><summary>Analysis · visit trends and cohort tools</summary>        <section class="card feature-card review-feature-card">
           <div class="feature-heading">
             <div class="manual-icon">↗</div>
             <div>
@@ -98,7 +101,7 @@
             <button id="openCohortBtn" class="btn btn-primary" disabled>Open Cohort Analysis</button>
           </div>
         </section>
-      </main>
+</details>      </main>
     </section>
 
     <section id="reviewSection" class="section">
@@ -230,21 +233,22 @@
     <section id="pdfSection" class="section">
       <div class="section-header card compact-row">
         <div>
-          <h2>PDF Workspace</h2>
+          <h2>Prepare your pages</h2>
           <label for="extractionModel">GPT model</label>
           <select id="extractionModel">
             <option value="gpt-4.1-mini" selected>GPT-4.1 mini (default)</option>
             <option value="latest">Latest GPT — GPT-6.1 Sol</option>
           </select>
-          <div class="muted">Preview, rotate, and save page images</div>
+          <div class="muted">Check that both pages are upright and readable. Images are prepared automatically for extraction.</div>
         </div>
         <div class="actions">
           <button id="backHomeFromPdfBtn" class="btn btn-secondary">Back to Home</button>
-          <button id="continueToFormBtn" class="btn btn-primary">Continue to Form</button>
+          <button id="continueToFormBtn" class="btn btn-primary">Continue to extraction →</button>
+          <button id="openSampleFormBtn" type="button" class="btn btn-success" hidden>Open sample in form →</button>
         </div>
       </div>
 
-      <section class="card" style="margin-top:20px">
+      <details class="card" style="margin-top:20px"><summary>Advanced · image quality and format <span class="small">— to be used only when sending data to LLM</span></summary>
           <div class="form-row">
             <div class="field">
               <label for="outputFormat">Output format</label>
@@ -263,36 +267,36 @@
             </div>
           </div>
 
-      </section>
+      </details>
 
       <main class="preview-grid">
         <section class="card preview-card">
-          <h2>Page 1</h2>
-          <div class="preview-canvas-wrap"><canvas id="page1Canvas"></canvas></div>
+          <div class="page-heading"><h2>Page 1</h2><button type="button" class="btn btn-secondary magnify-page" data-view-page="1" aria-label="Enlarge page 1" title="Open page 1 in popup" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button></div>
           <div class="rotation-line">Rotation: <span id="page1RotationValue">0°</span></div>
           <div class="actions">
             <button id="page1LeftBtn" class="btn btn-secondary">Rotate Left</button>
             <button id="page1RightBtn" class="btn btn-secondary">Rotate Right</button>
             <button id="page1ResetBtn" class="btn btn-secondary">Reset</button>
           </div>
+          <div class="preview-canvas-wrap"><canvas id="page1Canvas"></canvas></div>
         </section>
 
         <section class="card preview-card">
-          <h2>Page 2</h2>
-          <div class="preview-canvas-wrap"><canvas id="page2Canvas"></canvas></div>
+          <div class="page-heading"><h2>Page 2</h2><button type="button" class="btn btn-secondary magnify-page" data-view-page="2" aria-label="Enlarge page 2" title="Open page 2 in popup" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button></div>
           <div class="rotation-line">Rotation: <span id="page2RotationValue">0°</span></div>
           <div class="actions">
             <button id="page2LeftBtn" class="btn btn-secondary">Rotate Left</button>
             <button id="page2RightBtn" class="btn btn-secondary">Rotate Right</button>
             <button id="page2ResetBtn" class="btn btn-secondary">Reset</button>
           </div>
+          <div class="preview-canvas-wrap"><canvas id="page2Canvas"></canvas></div>
         </section>
       </main>
 
       <div class="card compact-row">
         <div id="savedImagesDisplay" class="path-display">No images saved yet</div>
         <div class="actions">
-          <button id="createImagesBtn" class="btn btn-primary">Create Page Images</button>
+          <button id="createImagesBtn" class="btn btn-primary">Save page images · optional</button>
         </div>
       </div>
     </section>
@@ -306,30 +310,23 @@
         <div class="actions">
           <button id="backHomeFromFormBtn" class="btn btn-secondary">Back to Home</button>
         </div>
-      </div>--> 
+      </div>-->
 
-      <div class="form-layout">
-        <div class="card iframe-card">
-          <iframe id="pinkFormFrame" src="./pink-form-dynamic.html" title="Pink card form"></iframe>
-        </div>
-       <aside class="sidebar">
+      <div class="card verify-toolbar"><div><h2>Verify &amp; export</h2><p id="v2Provenance" class="small"></p></div><div class="actions"><button id="v2Refresh" class="btn btn-secondary">Check entries</button><button id="v2Export" class="btn btn-primary">Export CSV</button></div></div><div id="v2Checks" class="card" aria-live="polite"></div>       <aside class="sidebar">
           <section class="card">
             <h2>Workspace</h2>
             <button id="reviewCurrentFormBtn" type="button" class="btn btn-primary">Review &amp; Trends</button>
+            <button id="toggleSource" type="button" class="btn btn-secondary" aria-expanded="false" aria-controls="sourceCard">Show source card</button>
             <p class="muted small">Check current entries for date inconsistencies and visit trends.</p>
-            <div class="sidebar-line">Working folder: <span id="sidebarFolderStatus">Not selected</span></div>
-            <div class="sidebar-line">PDF selected: <span id="sidebarPdfStatus">No</span></div>
-            <div class="sidebar-line">Page images: <span id="sidebarImagesStatus">None yet</span></div>
-            <div class="actions" style="margin-top:14px">
-              <button id="verifyPage1Btn" class="btn btn-secondary" disabled>View Page 1</button>
-              <button id="verifyPage2Btn" class="btn btn-secondary" disabled>View Page 2</button>
-            </div>
-            <p class="muted small">Folder writing works in Chromium-based browsers that support the File System Access API. In Safari, saving falls back to normal downloads.</p>
           </section>
            <div class="actions">
           <button id="backHomeFromFormBtn" class="btn btn-secondary">Back to Home</button>
         </div>
-        </aside> 
+        </aside><div class="form-layout source-hidden"><section id="sourceCard" class="card source-pane" hidden><div class="actions"><strong>Source card</strong><button id="enlargeSource" type="button" class="btn btn-secondary magnify-page" aria-label="Enlarge source card" title="Open source card in popup" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button><button id="sourcePrevious" class="btn btn-secondary">Page 1</button><button id="sourceNext" class="btn btn-secondary">Page 2</button><label>Zoom <input id="sourceZoom" type="range" min="50" max="200" value="100" /></label></div><div class="actions" style="margin-top:12px"><button id="sourceRotateLeft" type="button" class="btn btn-secondary" disabled>Rotate left</button><button id="sourceRotateRight" type="button" class="btn btn-secondary" disabled>Rotate right</button><button id="sourceRotateReset" type="button" class="btn btn-secondary" disabled>Reset rotation</button><span id="sourceRotation" aria-live="polite"></span></div><div class="source-scroll"><img id="sourceImage" alt="Selected scanned pink card page" /></div><p id="sourceNotice" class="small"></p></section>
+        <div class="card iframe-card">
+          <iframe id="pinkFormFrame" src="./pink-form-dynamic.html" title="Pink card form"></iframe>
+        </div>
+
       </div>
     </section>
 
@@ -341,17 +338,16 @@
       <div id="formReviewNotice" role="status" class="card"></div>
       <div id="formReviewHost"></div>
     </dialog>
-    <dialog id="pageVerifyDialog" aria-labelledby="pageVerifyTitle">
-      <div class="compact-row">
-        <h2 id="pageVerifyTitle">Verify page</h2>
-        <div class="actions">
-          <button id="verifySwitchBtn" class="btn btn-secondary">Other page</button>
-          <button id="verifyZoomOutBtn" class="btn btn-secondary" aria-label="Zoom out">−</button>
-          <button id="verifyZoomInBtn" class="btn btn-secondary" aria-label="Zoom in">+</button>
-          <button id="verifyCloseBtn" class="btn btn-primary">Close</button>
-        </div>
-      </div>
-      <div class="verify-image-scroll"><img id="verifyPageImage" alt="Pink card page for checking entered values" /></div>
+
+    <dialog id="pageReader" aria-labelledby="pageReaderTitle">
+      <div class="reader-toolbar"><h2 id="pageReaderTitle">Page preview</h2><div class="actions">
+        <button id="readerZoomOut" type="button" class="btn btn-secondary" aria-label="Zoom out">−</button>
+        <span id="readerZoomLabel" aria-live="polite">100%</span>
+        <button id="readerZoomIn" type="button" class="btn btn-secondary" aria-label="Zoom in">+</button>
+        <button id="readerFit" type="button" class="btn btn-secondary">Fit width</button>
+        <button id="readerClose" type="button" class="btn btn-primary">Close</button>
+      </div></div>
+      <div class="reader-scroll"><img id="readerImage" alt="Enlarged scanned pink card page" /></div>
     </dialog>
     <footer class="footerbar">
       <div id="statusMessage">Status: Ready</div>

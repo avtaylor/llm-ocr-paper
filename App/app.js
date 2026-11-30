@@ -8,6 +8,7 @@ const appState = {
   pdfDoc: null,
   rotations: { page1: 0, page2: 0 },
   savedImages: [],
+  renderedPages: new Set(),
   reviewFileName: '',
   reviewRows: [],
   reviewGroups: new Map(),
@@ -44,9 +45,6 @@ const els = {
   page2RotationValue: document.getElementById('page2RotationValue'),
   savedImagesDisplay: document.getElementById('savedImagesDisplay'),
   pinkFormFrame: document.getElementById('pinkFormFrame'),
-  sidebarFolderStatus: document.getElementById('sidebarFolderStatus'),
-  sidebarPdfStatus: document.getElementById('sidebarPdfStatus'),
-  sidebarImagesStatus: document.getElementById('sidebarImagesStatus'),
   reviewFileDisplay: document.getElementById('reviewFileDisplay'),
   openReviewBtn: document.getElementById('openReviewBtn'),
   reviewEmpty: document.getElementById('reviewEmpty'),
@@ -91,7 +89,13 @@ function setStatus(text) {
 function showSection(section) {
   [els.homeSection, els.pdfSection, els.formSection, els.reviewSection, els.cohortSection].forEach(el => el.classList.remove('active'));
   section.classList.add('active');
+  if(section === els.formSection) {
+    window.scrollTo({top:0,left:0,behavior:'instant'});
+    els.pinkFormFrame.contentWindow?.scrollTo({top:0,left:0,behavior:'instant'});
+    requestAnimationFrame(() => window.scrollTo({top:0,left:0,behavior:'instant'}));
+  }
   render();
+  if(typeof v2Step === "function") v2Step(section === els.homeSection ? 1 : section === els.pdfSection ? 2 : 4);
 }
 
 function normalizeRotation(v) {
@@ -106,12 +110,17 @@ function render() {
   els.outputFormat.value = appState.outputFormat;
   els.scaleSelect.value = String(appState.scale);
   els.openPdfWorkspaceBtn.disabled = !appState.pdfFile;
+  document.getElementById('openSampleFormBtn').hidden = !appState.sampleName;
   els.page1RotationValue.textContent = `${appState.rotations.page1}°`;
   els.page2RotationValue.textContent = `${appState.rotations.page2}°`;
-  els.savedImagesDisplay.textContent = appState.savedImages.length ? appState.savedImages.join('\n') : 'No images saved yet';
-  els.sidebarFolderStatus.textContent = appState.folderName || 'Not selected';
-  els.sidebarPdfStatus.textContent = appState.pdfFileName ? 'Yes' : 'No';
-  els.sidebarImagesStatus.textContent = appState.savedImages.length ? appState.savedImages.join(', ') : 'None yet';
+  document.querySelectorAll('[data-view-page]').forEach(button => {
+    button.disabled = !appState.renderedPages.has(Number(button.dataset.viewPage));
+  });
+  const demo = Boolean(appState.sampleName);
+  const saveImagesButton = document.getElementById('createImagesBtn');
+  saveImagesButton.disabled = demo || !appState.pdfFile;
+  saveImagesButton.title = demo ? 'Page-image saving is unavailable for demo samples.' : '';
+  els.savedImagesDisplay.textContent = demo ? 'Demo sample · page-image saving is disabled' : appState.savedImages.length ? appState.savedImages.join('\n') : 'No images saved yet';
   els.reviewFileDisplay.value = appState.reviewFileName;
   els.openReviewBtn.disabled = !appState.reviewRows.length;
   els.cohortFileDisplay.value = appState.cohortFileName;
@@ -323,28 +332,29 @@ function navigatePatient(offset) {
 
 function findDateIssues(rows) {
   const issues = [];
-  const add = (title, detail) => issues.push({ title, detail });
+  const add = (title, detail, visitRows = []) => issues.push({ title, detail, visitRows });
   const first = rows[0] || {};
   const birth = parseClinicalDate(first.birth_date);
   const datedSourceRows = rows.map((row) => ({ row, date: parseClinicalDate(row.visit_date) }));
   datedSourceRows.forEach(({ row, date }, index) => {
-    if (row.visit_date && !date) add('Invalid visit date', `Row ${index + 1}: “${row.visit_date}” is not a valid supported date.`);
-    if (birth && date && date < birth) add('Visit precedes birth', `${row.visit_date} occurs before birth date ${first.birth_date}.`);
+    const addVisit = (title, detail) => add(title, detail, [index + 1]);
+    if (row.visit_date && !date) addVisit('Invalid visit date', `Row ${index + 1}: “${row.visit_date}” is not a valid supported date.`);
+    if (birth && date && date < birth) addVisit('Visit precedes birth', `${row.visit_date} occurs before birth date ${first.birth_date}.`);
     const next = parseClinicalDate(row.next_appointment_date);
-    if (row.next_appointment_date && !next) add('Invalid appointment date', `Visit ${row.visit_date || index + 1}: “${row.next_appointment_date}” could not be interpreted.`);
-    if (date && next && next < date) add('Appointment precedes visit', `Next appointment ${row.next_appointment_date} is before visit ${row.visit_date}.`);
+    if (row.next_appointment_date && !next) addVisit('Invalid appointment date', `Visit ${row.visit_date || index + 1}: “${row.next_appointment_date}” could not be interpreted.`);
+    if (date && next && next < date) addVisit('Appointment precedes visit', `Next appointment ${row.next_appointment_date} is before visit ${row.visit_date}.`);
     const recordedAge = Number(row.age_months);
     if (birth && date && date >= birth && row.age_months !== '' && Number.isFinite(recordedAge)) {
       const expected = monthsBetween(birth, date);
-      if (Math.abs(recordedAge - expected) > 2) add('Age and visit date differ', `At ${row.visit_date}, recorded age is ${recordedAge} months; dates imply about ${Math.round(expected)} months.`);
+      if (Math.abs(recordedAge - expected) > 2) addVisit('Age and visit date differ', `At ${row.visit_date}, recorded age is ${recordedAge} months; dates imply about ${Math.round(expected)} months.`);
     }
   });
   for (let i = 1; i < datedSourceRows.length; i += 1) {
     if (datedSourceRows[i - 1].date && datedSourceRows[i].date && datedSourceRows[i].date < datedSourceRows[i - 1].date) {
-      add('Visits out of sequence', `${datedSourceRows[i].row.visit_date} appears after ${datedSourceRows[i - 1].row.visit_date} in the source, but is earlier.`);
+      add('Visits out of sequence', `${datedSourceRows[i].row.visit_date} appears after ${datedSourceRows[i - 1].row.visit_date} in the source, but is earlier.`, [i, i + 1]);
     }
   }
-  ['hiv_test_0', 'hiv_test_1', 'hiv_test_2'].forEach((prefix, index) => {
+  ['hiv_test_0', 'hiv_test_1', 'hiv_test_2', 'hiv_test_3'].forEach((prefix, index) => {
     const sampleText = first[`${prefix}_sample_date`], receivedText = first[`${prefix}_date_received`];
     const sample = parseClinicalDate(sampleText), received = parseClinicalDate(receivedText);
     if (sampleText && !sample) add(`Invalid HIV test ${index + 1} sample date`, `“${sampleText}” could not be interpreted.`);
@@ -604,6 +614,8 @@ async function selectPdfFile() {
   input.onchange = async () => {
     const file = input.files?.[0];
     if (!file) return;
+    extraction=null; aiPanel.hidden=true; reviewedIssues.clear();
+    document.getElementById('aiCsv').disabled=document.getElementById('aiEdit').disabled=true;
     appState.pdfFile = file;
     appState.sampleName = null;
     appState.pdfFileName = file.name;
@@ -634,7 +646,7 @@ async function renderPageToCanvas(pageNumber, canvas, rotation) {
   canvas.width = viewport.width;
   canvas.height = viewport.height;
   await page.render({ canvasContext: ctx, viewport }).promise;
-  document.getElementById(`verifyPage${pageNumber}Btn`).disabled = false;
+  appState.renderedPages.add(pageNumber);
 }
 
 async function refreshPreviews() {
@@ -680,6 +692,10 @@ function canvasToBlob(canvas, mimeType, quality = 0.95) {
 }
 
 async function createPageImages() {
+  if (appState.sampleName) {
+    setStatus('Page-image saving is disabled for demo samples.');
+    return;
+  }
   if (!appState.pdfFile) {
     setStatus('Select a PDF first');
     return;
@@ -757,6 +773,7 @@ function wireOriginalFormExport() {
         'hiv_test_0_sample_date','hiv_test_0_type','hiv_test_0_sample_id','hiv_test_0_result','hiv_test_0_date_received',
         'hiv_test_1_sample_date','hiv_test_1_type','hiv_test_1_sample_id','hiv_test_1_result','hiv_test_1_date_received',
         'hiv_test_2_sample_date','hiv_test_2_type','hiv_test_2_sample_id','hiv_test_2_result','hiv_test_2_date_received',
+        'hiv_test_3_sample_date','hiv_test_3_type','hiv_test_3_sample_id','hiv_test_3_result','hiv_test_3_date_received',
         'birth_date','birth_weight_kg',
         'age_months','visit_date','height_cm','weight_kg','muac_cm',
         'wasting_malnutrition','breastfeeding','stopped_lt6m','stopped_ge6m',
@@ -782,7 +799,7 @@ function wireOriginalFormExport() {
       renderReview();
       render();
       setEmbeddedStatus(savedToFolder ? `Exported to working folder as ${filename}` : `Downloaded ${filename}`);
-      if (originalClearForm) originalClearForm();
+      // Keep the checked record visible after export for further verification.
     } catch (error) {
       setEmbeddedStatus(`Could not export CSV: ${error.message}`);
     }
@@ -808,7 +825,7 @@ els.openCohortBtn.addEventListener('click', () => { renderCohortAnalysis(); show
 document.getElementById('backHomeFromCohortBtn').addEventListener('click', () => showSection(els.homeSection));
 els.cohortFacilitySelect.addEventListener('change', () => { appState.selectedFacility = els.cohortFacilitySelect.value; renderCohortAnalysis(); });
 document.getElementById('backHomeFromPdfBtn').addEventListener('click', () => showSection(els.homeSection));
-document.getElementById('continueToFormBtn').addEventListener('click', () => showSection(els.formSection));
+document.getElementById('continueToFormBtn').addEventListener('click', () => { v2Step(3); aiPanel.hidden=false; aiPanel.scrollIntoView({behavior:'smooth',block:'start'}); });
 document.getElementById('backHomeFromFormBtn').addEventListener('click', () => showSection(els.homeSection));
 document.getElementById('createImagesBtn').addEventListener('click', createPageImages);
 document.getElementById('page1LeftBtn').addEventListener('click', () => updateRotation('page1', -90));
@@ -830,6 +847,8 @@ document.getElementById('loadSampleBtn').addEventListener('click', async () => {
     setStatus('Loading sample PDF…');
     const response = await fetch(`./samples/${encodeURIComponent(filename)}`);
     if (!response.ok) throw new Error('Sample PDF could not be loaded.');
+    extraction=null; aiPanel.hidden=true; reviewedIssues.clear();
+    document.getElementById('aiCsv').disabled=document.getElementById('aiEdit').disabled=true;
     appState.pdfFile = new File([await response.blob()], filename, {type:'application/pdf'});
     appState.pdfFileName = filename;
     appState.sampleName = filename;
@@ -882,43 +901,10 @@ formReviewDialog.addEventListener('close', () => {
   savedReviewState = null;
   populateChildSelector();renderReview();render();
 });
-let verificationPage = 1;
-let verificationZoom = 100;
-let verificationUrl;
-const verifyDialog = document.getElementById('pageVerifyDialog');
 function resetVerificationPages() {
-  [1,2].forEach(page => { document.getElementById(`verifyPage${page}Btn`).disabled = true; });
+  appState.renderedPages.clear();
 }
-async function openVerificationPage(page) {
-  if (document.getElementById(`verifyPage${page}Btn`).disabled) return;
-  verificationPage = page;
-  const canvas = page === 1 ? els.page1Canvas : els.page2Canvas;
-  const blob = await canvasToBlob(canvas, 'image/png');
-  if (!blob) return;
-  if (verificationUrl) URL.revokeObjectURL(verificationUrl);
-  verificationUrl = URL.createObjectURL(blob);
-  document.getElementById('verifyPageImage').src = verificationUrl;
-  document.getElementById('pageVerifyTitle').textContent = `${appState.pdfFileName} — Page ${page}`;
-  document.getElementById('verifySwitchBtn').disabled = document.getElementById(`verifyPage${page === 1 ? 2 : 1}Btn`).disabled;
-  verificationZoom = 100;
-  document.getElementById('verifyPageImage').style.width = '100%';
-  if (!verifyDialog.open) verifyDialog.showModal();
-  document.querySelector('.verify-image-scroll').scrollTo(0,0);
-}
-[1,2].forEach(page => { document.getElementById(`verifyPage${page}Btn`).onclick = () => openVerificationPage(page); });
-document.getElementById('verifyCloseBtn').onclick = () => verifyDialog.close();
-document.getElementById('verifySwitchBtn').onclick = () => openVerificationPage(verificationPage === 1 ? 2 : 1);
-function zoomVerification(change) {
-  verificationZoom = Math.max(50, Math.min(400, verificationZoom + change));
-  document.getElementById('verifyPageImage').style.width = `${verificationZoom}%`;
-}
-document.getElementById('verifyZoomInBtn').onclick = () => zoomVerification(25);
-document.getElementById('verifyZoomOutBtn').onclick = () => zoomVerification(-25);
-verifyDialog.addEventListener('close', () => {
-  document.getElementById('verifyPageImage').removeAttribute('src');
-  if (verificationUrl) URL.revokeObjectURL(verificationUrl);
-  verificationUrl = null;
-});
+
 aiPanel.className = 'card';
 aiPanel.innerHTML = '<h2>Extract card data</h2><p>Enter an access code for live GPT extraction. Without a valid code, bundled samples use saved results.</p><label for="extractionAccessCode">Access code (optional)</label><input id="extractionAccessCode" type="password" autocomplete="off" maxlength="256"><button id="extractAi" class="btn btn-primary">Get results</button><p id="aiStatus" role="status"></p><pre id="aiJson" style="max-height:300px;overflow:auto;white-space:pre-wrap"></pre><button id="aiCsv" class="btn btn-secondary" disabled>Save CSV</button> <button id="aiEdit" class="btn btn-primary" disabled>Open in editable form</button>';
 els.pdfSection.append(aiPanel);
@@ -948,9 +934,10 @@ document.getElementById('extractAi').onclick = async () => {
     });
     }
     aiStatus.textContent = accessCode ? 'Requesting extraction…' : 'Loading saved sample results…';
-    const response = await fetch('/api/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images,accessCode,sample:appState.sampleName,model:document.getElementById('extractionModel').value})});
+    const response = !accessCode && appState.sampleName ? await fetch('./samples/' + appState.sampleName.replace('.pdf','.json')) : await fetch('/api/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images,accessCode,sample:appState.sampleName,model:document.getElementById('extractionModel').value})});
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Extraction failed');
+    if(!accessCode && appState.sampleName) result.source='sample';
     extraction = result;
     document.getElementById('aiJson').textContent = JSON.stringify(result,null,2);
     document.getElementById('aiCsv').disabled = document.getElementById('aiEdit').disabled = false;
@@ -964,12 +951,210 @@ document.getElementById('aiCsv').onclick = () => {
   const quote = value => '"'+String(value ?? '').replace(/"/g,'""')+'"';
   fallbackDownload(new Blob([columns.map(quote).join(',')+'\n'+rows.map(row=>columns.map(key=>quote(row[key])).join(',')).join('\n')],{type:'text/csv'}),'extracted_visits.csv');
 };
-document.getElementById('aiEdit').onclick = () => {
+async function openExtractedForm() {
+  if (!extraction) return;
+  if (els.pinkFormFrame.contentDocument?.readyState !== 'complete') {
+    await new Promise(resolve => els.pinkFormFrame.addEventListener('load',resolve,{once:true}));
+  }
   const frame = els.pinkFormFrame.contentWindow;
   frame.clearForm();frame.fillAllAboveTableFromRow(extraction.header);
   const blankRow = frame.document.querySelector('#visitsBody tr');
   extraction.visits.forEach((visit,index)=>{const row=index === 0 && blankRow ? blankRow : frame.addVisitRow(visit.age_months ?? '');frame.fillVisitRow(row,visit);});
   frame.refreshToggleUI(frame.document);
   showSection(els.formSection);
+  setEmbeddedStatus('Extracted data loaded. Check against the source before exporting.');
+  v2Source(1); v2Check();
+  document.getElementById('v2Provenance').textContent = `${appState.pdfFileName} · ${extraction.source === 'sample' ? 'Saved sample transcription' : 'Live AI transcription'} · ${extraction.visits.length} visits · Not yet verified`;
   setStatus(`Opened ${extraction.visits.length} visit rows for editing`);
 };
+document.getElementById('aiEdit').onclick = openExtractedForm;
+document.getElementById('openSampleFormBtn').onclick = async () => {
+  const button = document.getElementById('openSampleFormBtn');
+  const sample = appState.sampleName;
+  if(!sample) return;
+  button.disabled = true;
+  try {
+    const response = await fetch('./samples/' + sample.replace('.pdf','.json'));
+    if(!response.ok) throw new Error('Saved sample results could not be loaded.');
+    const result = await response.json();
+    if(!result.header || !Array.isArray(result.visits)) throw new Error('Invalid saved sample data.');
+    if(appState.sampleName !== sample) return;
+    extraction = {...result,source:'sample'};
+    reviewedIssues.clear();
+    await openExtractedForm();
+  } catch(error) { setStatus(error.message); }
+  finally { button.disabled = false; }
+};
+// Guided workflow.
+
+function v2Step(number) {
+  document.querySelectorAll('[data-step]').forEach(el => {
+    el.classList.toggle('done', Number(el.dataset.step) < number);
+    if(Number(el.dataset.step) === number) el.setAttribute('aria-current','step');
+    else el.removeAttribute('aria-current');
+  });
+}
+const gallery = document.getElementById('sampleGallery');
+for(const [name,count] of [['L16',11],['M28',10]]) {
+  const card = document.createElement('article'); card.className='sample-card';
+  card.innerHTML=`<div class="eyebrow">GUIDED DEMO</div><h3>Sample ${name}</h3><p>2 scanned pages · ${count} visits</p><p class="small">Prepare pages, load saved data, verify in the form, and export your corrections.</p><button class="btn btn-primary">Start ${name} demo →</button><a href="./samples/Sample${name}.pdf" target="_blank" rel="noopener">Preview PDF</a><a href="./samples/Sample${name}.csv" download>CSV</a><a href="./samples/Sample${name}.json" download>JSON</a>`;
+  card.querySelector('button').onclick=()=>{document.getElementById('samplePdfSelect').value=`Sample${name}.pdf`;document.getElementById('loadSampleBtn').click();};
+  gallery.append(card);
+}
+aiPanel.hidden=true;
+aiPanel.querySelector('p').textContent='Saved mode loads the bundled transcription. Live mode sends the prepared page images to OpenAI for a new transcription.';
+const modeLabel=document.createElement('label');
+modeLabel.innerHTML='Extraction mode<select id="v2Mode"><option value="sample">Saved sample results · no AI request</option><option value="live">Live AI extraction · access code required</option></select>';
+aiPanel.prepend(modeLabel);
+const mode=document.getElementById('v2Mode');
+function syncMode(){
+  const live=mode.value==='live';
+  document.getElementById('extractionAccessCode').hidden=!live;
+  document.querySelector('label[for="extractionAccessCode"]').hidden=!live;
+  document.getElementById('extractionModel').hidden=!live;
+  document.querySelector('label[for="extractionModel"]').hidden=!live;
+  if(!live) document.getElementById('extractionAccessCode').value='';
+  document.getElementById('extractAi').textContent=live?'Run live extraction':'Load saved results';
+}
+mode.onchange=syncMode;syncMode();
+new MutationObserver(()=>{
+  if(!els.pdfSection.classList.contains('active'))return;
+  mode.querySelector('[value="sample"]').disabled=!appState.sampleName;
+  mode.value=appState.sampleName?'sample':'live';syncMode();
+}).observe(els.pdfSection,{attributes:true,attributeFilter:['class']});
+document.getElementById('extractAi').addEventListener('click',event=>{
+  if(mode.value==='live'&&!document.getElementById('extractionAccessCode').value.trim()){
+    event.stopImmediatePropagation(); aiStatus.textContent='Enter an access code to run live extraction.';
+  }
+},true);
+const raw=document.getElementById('aiJson');
+const technical=document.createElement('details');technical.innerHTML='<summary>Technical · raw extraction JSON</summary>';raw.before(technical);technical.append(raw);
+document.getElementById('aiCsv').textContent='Download unverified CSV';
+document.getElementById('aiEdit').textContent='Verify in HTML form →';
+let sourcePage = 1;
+let sourceRotating = false;
+const sourceRotationButtons = ['sourceRotateLeft','sourceRotateRight','sourceRotateReset'].map(id => document.getElementById(id));
+function v2Source(page){
+  sourcePage = page;
+  const canvas=page===1?els.page1Canvas:els.page2Canvas;
+  const available=appState.pdfFile&&canvas.width>0&&appState.renderedPages.has(page);
+  const img=document.getElementById('sourceImage');
+  if(available) img.src=canvas.toDataURL('image/jpeg',.9);else img.removeAttribute('src');
+  document.getElementById('sourceNotice').textContent=available?`Page ${page} · ${appState.pdfFileName}`:'No source page loaded. Upload or choose a sample to compare against the form.';
+  sourceRotationButtons.forEach(button => button.disabled = !available || sourceRotating);
+  document.getElementById('enlargeSource').disabled = !available || sourceRotating;
+  document.getElementById('sourceRotation').textContent = available ? `Rotation: ${appState.rotations[`page${page}`]}°` : '';
+}
+async function rotateSource(delta) {
+  if(sourceRotating || !appState.pdfFile) return;
+  const page = sourcePage;
+  const key = `page${page}`;
+  const previousRotation = appState.rotations[key];
+  const rotation = delta === null ? 0 : normalizeRotation(previousRotation + delta);
+  sourceRotating = true;
+  sourceRotationButtons.forEach(button => button.disabled = true);
+  document.getElementById('sourcePrevious').disabled = document.getElementById('sourceNext').disabled = true;
+  try {
+    // Render before committing so a failed rotation preserves the existing image.
+    const rotated = document.createElement('canvas');
+    await renderPageToCanvas(page, rotated, rotation);
+    const canvas = page === 1 ? els.page1Canvas : els.page2Canvas;
+    canvas.width = rotated.width; canvas.height = rotated.height;
+    canvas.getContext('2d').drawImage(rotated, 0, 0);
+    appState.rotations[key] = rotation;
+    render();
+    setStatus(`Page ${page} rotated to ${rotation}°. Form entries are preserved. Rotation does not rerun extraction.`);
+  } catch(error) {
+    setStatus(`Could not rotate source page: ${error.message}`);
+  } finally {
+    sourceRotating = false;
+    document.getElementById('sourcePrevious').disabled = document.getElementById('sourceNext').disabled = false;
+    v2Source(page);
+  }
+}
+document.getElementById('sourceRotateLeft').onclick = () => rotateSource(-90);
+document.getElementById('sourceRotateRight').onclick = () => rotateSource(90);
+document.getElementById('sourceRotateReset').onclick = () => rotateSource(null);
+document.getElementById('sourcePrevious').onclick=()=>v2Source(1);
+document.getElementById('sourceNext').onclick=()=>v2Source(2);
+document.getElementById('sourceZoom').oninput=e=>document.getElementById('sourceImage').style.width=e.target.value+'%';
+const formLayout = document.querySelector('.form-layout');
+const sourcePane = document.querySelector('.source-pane');
+const sourceToggle = document.getElementById('toggleSource');
+function setSourceVisible(visible) {
+  sourcePane.hidden = !visible;
+  formLayout.classList.toggle('source-hidden', !visible);
+  sourceToggle.textContent = visible ? 'Hide source card' : 'Show source card';
+  sourceToggle.setAttribute('aria-expanded', String(visible));
+}
+sourceToggle.onclick = () => setSourceVisible(sourcePane.hidden);
+setSourceVisible(false);
+let reviewedIssues=new Set();
+function v2Check(){
+  const frame=els.pinkFormFrame.contentWindow;
+  const header=frame.collectHeaderData();
+  const visitElements=[...frame.document.querySelectorAll('#visitsBody tr')];
+  const rows=visitElements.map(tr=>{
+    const row={...header};tr.querySelectorAll('[data-field]').forEach(el=>row[el.dataset.field]=el.matches('input,select,textarea')?el.value:(el.dataset.value||''));return row;
+  });
+  const issues=findDateIssues(rows);
+  rows.forEach((row,i)=>{if(!row.age_months)issues.push({title:`Visit ${i+1}: missing age`,detail:'Enter the recorded age. Rows without age are excluded from export.'});if(!row.visit_date)issues.push({title:`Visit ${i+1}: missing date`,detail:'Check the source. Incomplete rows may be excluded from CSV export.'});});
+  frame.document.querySelectorAll('input[type="text"][title^="Partial"]').forEach(el=>{if(el.value)issues.push({title:'Partial or nonstandard date',detail:`${el.id}: ${el.value}. Original value preserved; check against the source.`});});
+  frame.document.querySelectorAll('[data-toggle-group]').forEach(group=>{
+    if(!['false','true'].includes(group.dataset.value) && group.dataset.value && ![...group.querySelectorAll('[data-value]')].some(b=>b.dataset.value===group.dataset.value))issues.push({title:'Unrecognised source code',detail:`${group.dataset.field||group.dataset.name}: ${group.dataset.value}. Select the matching option or retain for review.`,visitRows: group.closest('#visitsBody tr') ? [visitElements.indexOf(group.closest('#visitsBody tr')) + 1] : []});
+  });
+  const groupedIssues = new Map();
+  for (const issue of issues) {
+    const key = issue.title+' '+issue.detail;
+    if (groupedIssues.has(key)) {
+      const existing = groupedIssues.get(key);
+      existing.count += 1;
+      existing.visitRows = [...new Set([...existing.visitRows, ...(issue.visitRows || [])])];
+    } else groupedIssues.set(key, {...issue, count: 1, visitRows: issue.visitRows || []});
+  }
+  const host=document.getElementById('v2Checks');host.replaceChildren();
+  const heading=document.createElement('strong');heading.textContent=`${groupedIssues.size} distinct checks to review (${issues.length} occurrences) · changes remain in this session until exported`;host.append(heading);
+  const note=document.createElement('p');note.className='small';note.textContent='These checks identify data issues. Check all fields against the scan; an absence of flags does not establish accuracy.';host.append(note);
+  for(const issue of groupedIssues.values()){
+    const key=issue.title+' '+issue.detail;
+    const label=document.createElement('label');label.className='check-item';
+    const box=document.createElement('input');box.type='checkbox';box.checked=reviewedIssues.has(key);box.onchange=()=>box.checked?reviewedIssues.add(key):reviewedIssues.delete(key);
+    const text=document.createElement('span');text.textContent=(issue.visitRows.length ? `Visit ${issue.visitRows.length === 1 ? 'row' : 'rows'} ${issue.visitRows.join(', ')}: ` : '')+key+(issue.count > 1 ? ` (${issue.count} occurrences)` : '');label.append(box,text);host.append(label);
+  }
+}
+document.getElementById('v2Refresh').onclick=v2Check;
+document.getElementById('v2Export').onclick=()=>{v2Check();els.pinkFormFrame.contentDocument.getElementById('exportBtn').click();};
+els.openFormBtn.addEventListener('click',()=>{v2Source(1);v2Check();});
+// Changes invalidate prior acknowledgements; review again after editing.
+els.pinkFormFrame.addEventListener('load',()=>{
+  els.pinkFormFrame.contentDocument.addEventListener('input',()=>{reviewedIssues.clear();document.getElementById('v2Provenance').textContent='Edited in this session · check entries again before exporting';});
+  els.pinkFormFrame.contentDocument.addEventListener('click',event=>{if(event.target.closest('[data-toggle-group]'))reviewedIssues.clear();});
+});
+v2Step(1);
+
+const pageReader = document.getElementById('pageReader');
+const readerImage = document.getElementById('readerImage');
+let readerZoom = 100;
+function setReaderZoom(value) {
+  readerZoom = Math.max(25, Math.min(400, value));
+  readerImage.style.width = `${readerZoom}%`;
+  document.getElementById('readerZoomLabel').textContent = `${readerZoom}%`;
+}
+function openPageReader(page) {
+  if(!appState.renderedPages.has(page)) return;
+  const canvas = page === 1 ? els.page1Canvas : els.page2Canvas;
+  readerImage.src = canvas.toDataURL('image/jpeg', .95);
+  document.getElementById('pageReaderTitle').textContent = `${appState.pdfFileName} · Page ${page}`;
+  setReaderZoom(100);
+  pageReader.showModal();
+  pageReader.querySelector('.reader-scroll').scrollTo(0, 0);
+}
+document.querySelectorAll('[data-view-page]').forEach(button => {
+  button.onclick = () => openPageReader(Number(button.dataset.viewPage));
+});
+document.getElementById('enlargeSource').onclick = () => openPageReader(sourcePage);
+document.getElementById('readerZoomOut').onclick = () => setReaderZoom(readerZoom - 25);
+document.getElementById('readerZoomIn').onclick = () => setReaderZoom(readerZoom + 25);
+document.getElementById('readerFit').onclick = () => setReaderZoom(100);
+document.getElementById('readerClose').onclick = () => pageReader.close();
+pageReader.addEventListener('close', () => readerImage.removeAttribute('src'));
