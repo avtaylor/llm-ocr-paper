@@ -1158,3 +1158,10 @@ document.getElementById('readerZoomIn').onclick = () => setReaderZoom(readerZoom
 document.getElementById('readerFit').onclick = () => setReaderZoom(100);
 document.getElementById('readerClose').onclick = () => pageReader.close();
 pageReader.addEventListener('close', () => readerImage.removeAttribute('src'));
+
+const introToggle = document.getElementById('introToggle');
+introToggle.addEventListener('click', () => {
+  const expanded = document.getElementById('appIntroduction').classList.toggle('expanded');
+  introToggle.setAttribute('aria-expanded', String(expanded));
+  introToggle.textContent = expanded ? 'Read less' : 'Read more';
+});

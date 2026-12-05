@@ -17,3 +17,22 @@ body{font-size:18px}
 .sample-card a,.form-layout .source-pane label{font-size:1rem}
 .steps span{font-size:1rem}
 @media(max-width:850px){.steps span{font-size:.9rem}}
+
+/* Introduction and full-width process diagram */
+.topbar h1{font-size:clamp(1.5rem,2.5vw,2.25rem);line-height:1.3}
+.app-introduction:not(.expanded){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.intro-toggle{margin-top:8px;color:#82304e;background:transparent;border:0;text-decoration:underline;font:inherit;cursor:pointer;padding:6px 0}
+.process-diagram{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px;width:100%;padding:0;margin:24px 0 30px}
+.process-diagram li{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:24px 14px;min-height:150px;border:1px solid #dfd7db;border-radius:14px;background:white;font-size:1rem;line-height:1.45}
+.process-diagram li:not(:last-child)::after{content:'→';position:absolute;right:-24px;top:45%;color:#82304e;font-size:24px}
+.process-number{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f6e5ec;color:#82304e;font-weight:700}
+.process-diagram li:last-child{border-color:#9ac6ad;background:#edf7f0}
+@media(max-width:650px){.process-diagram{grid-template-columns:1fr;gap:26px}.process-diagram li{min-height:100px}.process-diagram li:not(:last-child)::after{content:'↓';right:calc(50% - 8px);top:auto;bottom:-28px}}
+
+/* Short stage headings on small phones; full labels elsewhere. */
+.process-short{display:none}
+@media(max-width:480px){
+  .process-short{display:inline}
+  .process-full{display:none}
+  .process-diagram li{min-height:0;padding:16px;flex-direction:row;justify-content:flex-start;text-align:left}
+}
