@@ -1160,8 +1160,10 @@ document.getElementById('readerClose').onclick = () => pageReader.close();
 pageReader.addEventListener('close', () => readerImage.removeAttribute('src'));
 
 const introToggle = document.getElementById('introToggle');
-introToggle.addEventListener('click', () => {
+introToggle.addEventListener('click', (event) => {
+  event.preventDefault();
   const expanded = document.getElementById('appIntroduction').classList.toggle('expanded');
   introToggle.setAttribute('aria-expanded', String(expanded));
-  introToggle.textContent = expanded ? 'Read less' : 'Read more';
+  document.getElementById('appCitation').hidden = !expanded;
+  introToggle.textContent = expanded ? 'Read less' : 'Read more and cite this work';
 });
